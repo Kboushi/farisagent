@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0071e3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="FarisAgent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<title>FarisAgent</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f5f7;
+    --panel: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --border: #d2d2d7;
+    --accent: #0071e3;
+    --accent-text: #ffffff;
+    --accent-soft: rgba(0, 113, 227, 0.12);
+    --user-bg: #0071e3;
+    --user-text: #ffffff;
+    --assistant-bg: #ffffff;
+    --code-bg: #f2f2f4;
+    --ok: #248a3d;
+    --err: #c7261f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --panel: #2c2c2e;
+      --text: #f5f5f7;
+      --muted: #98989d;
+      --border: #3a3a3c;
+      --accent: #0a84ff;
+      --accent-text: #ffffff;
+      --accent-soft: rgba(10, 132, 255, 0.2);
+      --user-bg: #0a84ff;
+      --user-text: #ffffff;
+      --assistant-bg: #2c2c2e;
+      --code-bg: #3a3a3c;
+      --ok: #30d158;
+      --err: #ff453a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    height: 100dvh;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: calc(12px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 12px calc(20px + env(safe-area-inset-left));
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  .status { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .status.online { color: var(--ok); }
+  .status.offline { color: var(--err); }
+  button.ghost {
+    font: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  button.ghost:hover { background: var(--code-bg); }
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 16px;
+    padding-left: calc(16px + env(safe-area-inset-left));
+    padding-right: calc(16px + env(safe-area-inset-right));
+    -webkit-overflow-scrolling: touch;
+  }
+  .messages {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    margin-top: 18vh;
+  }
+  .empty h2 { font-size: 20px; font-weight: 600; color: var(--text); margin: 0 0 6px; }
+  .msg {
+    max-width: 82%;
+    padding: 9px 13px;
+    border-radius: 16px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--user-bg);
+    color: var(--user-text);
+    border-bottom-right-radius: 5px;
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--assistant-bg);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 5px;
+  }
+  .msg.error { border-color: var(--err); color: var(--err); }
+  .meta {
+    align-self: flex-start;
+    max-width: 82%;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .meta details summary { cursor: pointer; user-select: none; }
+  .meta code {
+    background: var(--code-bg);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    word-break: break-all;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip {
+    background: var(--code-bg);
+    border-radius: 10px;
+    padding: 1px 8px;
+    font-size: 11px;
+  }
+  .chip-link { color: inherit; text-decoration: none; }
+  .chip-link:hover { color: var(--accent); text-decoration: underline; }
+  footer {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 12px calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  form {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .input-row { display: flex; gap: 8px; align-items: stretch; }
+  input[type="text"] {
+    flex: 1;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button.send {
+    font: inherit;
+    font-weight: 500;
+    color: var(--accent-text);
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    padding: 9px 16px;
+    cursor: pointer;
+  }
+  button.send:disabled { opacity: 0.45; cursor: default; }
+  button.pause {
+    font: inherit;
+    font-weight: 500;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 14px;
+    cursor: pointer;
+  }
+  button.pause:hover { border-color: var(--accent); color: var(--accent); }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 7px 12px 7px 10px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .tool-btn svg { width: 15px; height: 15px; flex: none; }
+  .tool-btn:not(:disabled):hover { border-color: var(--accent); background: var(--bg); }
+  .tool-btn[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  select.model-select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 7px 28px 7px 12px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 12px;
+  }
+  select.model-select option { color: var(--text); background: var(--panel); }
+  .reasoning {
+    white-space: pre-wrap;
+    word-break: break-word;
+    border-left: 2px solid var(--border);
+    padding: 2px 0 2px 8px;
+    margin-top: 4px;
+    max-height: 260px;
+    overflow-y: auto;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  @media (max-width: 600px) {
+    header { padding-left: calc(14px + env(safe-area-inset-left)); padding-right: calc(14px + env(safe-area-inset-right)); }
+    main { padding-top: 16px; }
+    .msg, .meta { max-width: 92%; }
+    input[type="text"] { font-size: 16px; }
+    button.send { padding: 9px 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>FarisAgent</h1>
+  <button class="ghost" id="new-chat" type="button">New chat</button>
+  <span class="status" id="status">connecting</span>
+</header>
+<main id="main">
+  <div class="messages" id="messages">
+    <div class="empty" id="empty">
+      <h2>FarisAgent</h2>
+      <div>Ask something. Try "what is 12*(3+4)?" or "what time is it?"</div>
+    </div>
+  </div>
+</main>
+<footer>
+  <form id="form">
+    <div class="input-row">
+      <input type="text" id="input" placeholder="Send a message" autocomplete="off" autofocus>
+      <button class="pause" id="pause" type="button" hidden>Pause</button>
+      <button class="send" id="send" type="submit">Send</button>
+    </div>
+    <div class="tools" role="group" aria-label="Capabilities">
+      <select class="tool-btn model-select" id="model-select" aria-label="Model" disabled>
+        <option value="">Loading…</option>
+      </select>
+      <button class="tool-btn" id="btn-think" type="button" disabled aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
+        <span>Deep think</span>
+      </button>
+      <button class="tool-btn" id="btn-web" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span>Web search</span>
+      </button>
+    </div>
+  </form>
+</footer>
+<script>
+  const AGENT = `${location.protocol}//${location.hostname}:8103`;
+  const messagesEl = document.getElementById("messages");
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const sendBtn = document.getElementById("send");
+  const pauseBtn = document.getElementById("pause");
+  const statusEl = document.getElementById("status");
+  let sessionId = localStorage.getItem("faris_session") || newSessionId();
+  let busy = false;
+  let controller = null;
+  let requestId = null;
+  const btnThink = document.getElementById("btn-think");
+  const btnWeb = document.getElementById("btn-web");
+  const modelSelect = document.getElementById("model-select");
+  let models = [];
+  let selectedModel = "";
+  let thinking = false;
+  let webSearch = false;
+
+  function bindToggle(btn, setter) {
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      const on = btn.getAttribute("aria-pressed") !== "true";
+      btn.setAttribute("aria-pressed", String(on));
+      setter(on);
+    });
+  }
+  bindToggle(btnThink, (on) => { thinking = on; });
+  bindToggle(btnWeb, (on) => { webSearch = on; });
+
+  function selectedEntry() {
+    return models.find((m) => m.id === selectedModel) || null;
+  }
+
+  function syncThinkButton() {
+    const entry = selectedEntry();
+    const capable = !!(entry && entry.thinking);
+    btnThink.disabled = !capable;
+    if (!capable) {
+      thinking = false;
+      btnThink.setAttribute("aria-pressed", "false");
+    }
+    btnThink.title = capable
+      ? "Let this model think step by step before answering"
+      : entry ? "This model does not support deep thinking" : "No model selected";
+  }
+
+  fetch(AGENT + "/v1/models")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      models = (d && d.models) || [];
+      modelSelect.innerHTML = "";
+      if (!models.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Default model";
+        modelSelect.appendChild(opt);
+        syncThinkButton();
+        return;
+      }
+      for (const m of models) {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = m.model || m.id;
+        modelSelect.appendChild(opt);
+      }
+      const saved = localStorage.getItem("faris_model");
+      const fallback = models.find((m) => m.role === "default") || models[0];
+      selectedModel = models.some((m) => m.id === saved) ? saved : fallback.id;
+      modelSelect.value = selectedModel;
+      modelSelect.disabled = false;
+      syncThinkButton();
+    })
+    .catch(() => {});
+
+  modelSelect.addEventListener("change", () => {
+    selectedModel = modelSelect.value;
+    localStorage.setItem("faris_model", selectedModel);
+    syncThinkButton();
+  });
+
+  function newSessionId() {
+    const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+    localStorage.setItem("faris_session", id);
+    return id;
+  }
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = "status" + (kind ? " " + kind : "");
+  }
+
+  async function ping() {
+    try {
+      const r = await fetch(AGENT + "/health");
+      setStatus(r.ok ? "agent online" : "agent offline", r.ok ? "online" : "offline");
+    } catch (e) {
+      setStatus("agent offline", "offline");
+    }
+  }
+
+  function addMessage(role, text, cls) {
+    const empty = document.getElementById("empty");
+    if (empty) empty.remove();
+    const div = document.createElement("div");
+    div.className = "msg " + role + (cls ? " " + cls : "");
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    return div;
+  }
+
+  function addMeta(data) {
+    const steps = (data.steps || []).filter(s => s.type === "tool_call");
+    const sources = data.sources || [];
+    const usage = data.usage || {};
+    const reasoning = data.reasoning || "";
+    if (!steps.length && !sources.length && !usage.total_tokens && !reasoning) return;
+    const wrap = document.createElement("div");
+    wrap.className = "meta";
+    if (reasoning) {
+      const details = document.createElement("details");
+      details.open = true;
+      const summary = document.createElement("summary");
+      summary.textContent = "Reasoning";
+      const body = document.createElement("div");
+      body.className = "reasoning";
+      body.textContent = reasoning;
+      details.appendChild(summary);
+      details.appendChild(body);
+      wrap.appendChild(details);
+    }
+    if (steps.length) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Steps: " + steps.map(s => s.tool + (s.ok ? "" : " (failed)")).join(", ");
+      details.appendChild(summary);
+      for (const s of steps) {
+        const line = document.createElement("div");
+        const code = document.createElement("code");
+        code.textContent = JSON.stringify(s.ok ? s.result : s.error);
+        line.textContent = s.tool + "(" + JSON.stringify(s.arguments) + ") -> ";
+        line.appendChild(code);
+        details.appendChild(line);
+      }
+      wrap.appendChild(details);
+    }
+    if (sources.length) {
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (const s of sources.slice(0, 6)) {
+        const chip = document.createElement(s.url ? "a" : "span");
+        chip.className = s.url ? "chip chip-link" : "chip";
+        chip.title = s.text || "";
+        if (s.url) {
+          chip.href = s.url;
+          chip.target = "_blank";
+          chip.rel = "noopener noreferrer";
+          chip.textContent = s.title;
+        } else {
+          chip.textContent = s.title + " · " + s.score;
+        }
+        chips.appendChild(chip);
+      }
+      wrap.appendChild(chips);
+    }
+    if (usage.total_tokens) {
+      const info = document.createElement("div");
+      info.textContent = usage.total_tokens + " tokens";
+      wrap.appendChild(info);
+    }
+    messagesEl.appendChild(wrap);
+  }
+
+  function scrollToBottom() {
+    const main = document.getElementById("main");
+    main.scrollTop = main.scrollHeight;
+  }
+
+  function newRequestId() {
+    return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+  }
+
+  function cancelCurrent() {
+    if (!busy) return;
+    const id = requestId;
+    if (controller) controller.abort();
+    if (id) {
+      fetch(AGENT + "/v1/agent/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ request_id: id }),
+      }).catch(() => {});
+    }
+  }
+  pauseBtn.addEventListener("click", cancelCurrent);
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const text = input.value.trim();
+    if (!text || busy) return;
+    const sid = sessionId;
+    busy = true;
+    sendBtn.disabled = true;
+    pauseBtn.hidden = false;
+    controller = new AbortController();
+    requestId = newRequestId();
+    input.value = "";
+    addMessage("user", text);
+    scrollToBottom();
+    const pending = addMessage("assistant", "...");
+    try {
+      const resp = await fetch(AGENT + "/v1/agent/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          message: text,
+          session_id: sid,
+          request_id: requestId,
+          model: selectedModel || "auto",
+          thinking: thinking && !btnThink.disabled,
+          web_search: webSearch,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        pending.remove();
+        throw new Error(data.detail || ("HTTP " + resp.status));
+      }
+      pending.textContent = data.reply || "";
+      addMeta(data);
+      setStatus("agent online", "online");
+    } catch (e) {
+      pending.remove();
+      if (e && e.name === "AbortError") {
+        if (!input.value.trim() && sid === sessionId) input.value = text;
+        setStatus("paused");
+        setTimeout(() => { if (!busy) ping(); }, 1200);
+      } else {
+        addMessage("assistant", "Error: " + e.message, "error");
+        setStatus("request failed", "offline");
+      }
+    } finally {
+      busy = false;
+      controller = null;
+      requestId = null;
+      sendBtn.disabled = false;
+      pauseBtn.hidden = true;
+      input.focus();
+      scrollToBottom();
+    }
+  });
+
+  document.getElementById("new-chat").addEventListener("click", () => {
+    cancelCurrent();
+    sessionId = newSessionId();
+    messagesEl.innerHTML = '<div class="empty" id="empty"><h2>FarisAgent</h2><div>New conversation started.</div></div>';
+    input.focus();
+  });
+
+  ping();
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>

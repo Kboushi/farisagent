@@ -1,0 +1,1 @@
+"""FarisAgent web UI."""

@@ -1,0 +1,10 @@
+[tool.uv.workspace]
+members = [
+    "gateway",
+    "rag",
+    "agent",
+    "ui",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
