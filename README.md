@@ -2,6 +2,16 @@
 
 A local-first AI agent platform built on **LiteLLM**, **LlamaIndex + Chroma**, and **PydanticAI**. It runs entirely on your Mac with free local models through Ollama — no API keys required — and is split into four independent FastAPI projects that talk to each other over HTTP on localhost. Each folder has its own `pyproject.toml`, code, tests and README, and can run on its own.
 
+## Screenshots
+
+Real UI captured from the running web app at `http://127.0.0.1:8108`.
+
+| Chat with tool steps and Web search | Deep think reasoning |
+| --- | --- |
+| ![Chat, calculator steps and web search sources](docs/screenshots/chat.png) | ![Deep think reasoning block and calculator tool call](docs/screenshots/deep-think.png) |
+
+> **Keeping screenshots current:** screenshots are part of the definition of done. Whenever a feature changes what the UI shows, refresh them with `.venv/bin/python scripts/capture_screenshots.py` (or replace the PNGs) and commit them in the same change. `scripts/verify.py` (`U-shots`) fails if the UI HTML changed after the screenshots were last captured (`docs/screenshots/ui.sha256`).
+
 ## Features
 
 - **Chat UI** — responsive web page, installable PWA and native desktop window (pywebview). Each answer shows its tool steps, knowledge-base sources, web links, token usage and optional reasoning.
@@ -34,21 +44,13 @@ Tools run in-process inside the agent. The gateway is required; the rag service 
 
 ## Architecture
 
-```
-                    ui (:8108)  web / PWA / desktop
-                         |
-                         v
-                     agent (:8103)
-                 +-------+-------+
-                 |               |
-                 v               v
-          gateway (:8101)    rag (:8102)
-          chat + check +     search + context +
-          traces + evals     sessions + facts
-                 |
-                 v
-        LLM provider (mock / OpenAI-compatible)
-```
+![FarisAgent architecture](docs/architecture.svg)
+
+Four standalone FastAPI services on localhost: **ui** (:8108, web/PWA/desktop) → **agent** (:8103, PydanticAI loop, tools, web search, weather pre-fetch) → **gateway** (:8101, LiteLLM router + guardrails + traces/evals) → **LLM provider** (mock / Ollama / OpenAI-compatible), plus **rag** (:8102, LlamaIndex + Chroma + SQLite memory).
+
+Full component diagram, request-flow sequence, endpoint/tool inventory and data stores: [`docs/architecture.md`](docs/architecture.md).
+
+> **Keeping the diagram current:** every new feature — endpoint, tool, service, store, external dependency or flow change — must update [`docs/architecture.md`](docs/architecture.md) and [`docs/architecture.svg`](docs/architecture.svg) in the same commit (mandatory gate, process in [`docs/architecture.md` §9](docs/architecture.md#9-keeping-the-architecture-diagram-current)). `scripts/verify.py` enforces route/tool coverage automatically via the `U-docs` check.
 
 ## Quick start
 
@@ -155,9 +157,18 @@ Tools marked `requires_confirmation` (currently `write_file`) are not executed u
 ```bash
 uv run pytest
 
+# full verification gate: unit suites run by default; --live adds smoke checks
+# against the four running services (--network adds weather and web search)
+.venv/bin/python scripts/verify.py
+.venv/bin/python scripts/verify.py --live
+
 curl -X POST localhost:8101/v1/runs -H 'content-type: application/json' \
   -d '{"cases": [{"input": "What is 12*(3+4)?", "expect_contains": ["84"]}]}'
 ```
+
+The engineering playbook in [`docs/`](docs/README.md) covers the full process from project
+initiation through development, testing, verification gates and release, including the
+regression checklist that keeps existing features working while new ones are added.
 
 ## Environment variables
 
